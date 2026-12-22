@@ -6,18 +6,47 @@
 <main><small>AFTER HOURS</small><h1>Room 207</h1><p role="status">Open the full invitation link to play.</p></main>
 <script type="module">
 const key=location.hash.slice(1), status=document.querySelector('p')
+addEventListener('hashchange',()=>location.reload())
 if(key){
  try{
-  status.textContent='Loading the night…'
+  status.textContent='Loading the nightâ€¦'
   const bytes=Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))
   const aes=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['decrypt'])
-  const res=await fetch('night.bin',{cache:'no-cache'})
-  if(!res.ok)throw Error()
-  const data=new Uint8Array(await res.arrayBuffer())
-  const html=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(0,12)},aes,data.subarray(12))
+  const files=['part-f2910a65e4b85db4a9ac8e66-0.bin', 'part-f2910a65e4b85db4a9ac8e66-1.bin', 'part-f2910a65e4b85db4a9ac8e66-2.bin', 'part-f2910a65e4b85db4a9ac8e66-3.bin', 'part-f2910a65e4b85db4a9ac8e66-4.bin', 'part-f2910a65e4b85db4a9ac8e66-5.bin', 'part-f2910a65e4b85db4a9ac8e66-6.bin', 'part-f2910a65e4b85db4a9ac8e66-7.bin', 'part-f2910a65e4b85db4a9ac8e66-8.bin', 'part-f2910a65e4b85db4a9ac8e66-9.bin', 'part-f2910a65e4b85db4a9ac8e66-10.bin', 'part-f2910a65e4b85db4a9ac8e66-11.bin', 'part-f2910a65e4b85db4a9ac8e66-12.bin', 'part-f2910a65e4b85db4a9ac8e66-13.bin', 'part-f2910a65e4b85db4a9ac8e66-14.bin', 'part-f2910a65e4b85db4a9ac8e66-15.bin', 'part-f2910a65e4b85db4a9ac8e66-16.bin']
+  const data=new Uint8Array(4326091)
+  let next=0, done=0, failed=false
+  async function download(){
+   while(next<files.length && !failed){
+    const i=next++
+    for(let attempt=0;attempt<3;attempt++){
+     const c=new AbortController(), timer=setTimeout(()=>c.abort(),20000)
+     try{
+      const res=await fetch(files[i],{signal:c.signal})
+      const chunk=new Uint8Array(await res.arrayBuffer())
+      if(!res.ok || chunk.length!==Math.min(262144,data.length-i*262144))throw Error()
+      data.set(chunk,i*262144)
+      if(!failed)status.textContent='Loading the night… '+Math.round(++done/files.length*100)+'%'
+      break
+     }catch(e){
+      if(attempt===2){failed=true;throw e}
+      if(!failed)status.textContent='Retrying download… '+done+' of '+files.length+' loaded'
+     }finally{clearTimeout(timer)}
+    }
+   }
+  }
+  await Promise.all([download(),download(),download()])
+  status.textContent='Opening Room 207…'
+  const packed=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(0,12)},aes,data.subarray(12))
+  const html=await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
   document.open()
-  document.write(new TextDecoder().decode(html))
+  document.write(html)
   document.close()
- }catch{status.textContent='Could not open the game. Check your connection and copy the entire invitation link, including everything after #.'}
+ }catch{
+  status.textContent='Could not load Room 207. Check your connection and the full invitation link. '
+  const retry=document.createElement('button')
+  retry.textContent='Try again'
+  retry.onclick=()=>location.reload()
+  status.append(retry)
+ }
 }
 </script></html>
